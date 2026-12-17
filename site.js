@@ -62,7 +62,8 @@ const SUBSTACK_URL = "";
         '<p><a href="' + url + '" target="_blank" rel="noopener">Read everything on Substack</a></p>';
     }
     document.querySelectorAll("[data-substack-link]").forEach(function (a) {
-      if (SUBSTACK_URL) a.href = SUBSTACK_URL; else a.closest("[data-substack-wrap]")?.remove();
+      const wrap = a.closest("[data-substack-wrap]");
+      if (SUBSTACK_URL) { a.href = SUBSTACK_URL; if (wrap) wrap.hidden = false; } else if (wrap) wrap.remove();
     });
   }
 })();

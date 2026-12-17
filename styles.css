@@ -194,7 +194,7 @@
     .focus div::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
     .principles { list-style: none; }
     .principles li { padding: 6px 0 6px 22px; position: relative; }
-    .principles li::before { content: ""; position: absolute; left: 4px; top: 18px; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+    .principles li::before { content: ""; position: absolute; left: 4px; top: 0.95em; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
 
     /* Work cards */
     .cards { display: grid; gap: 16px; }
@@ -203,7 +203,7 @@
       border-radius: 10px; padding: 24px;
       transition: border-color .15s, transform .15s;
     }
-    .card:hover { border-color: var(--card-hover); transform: translateY(-2px); }
+    .card:hover { border-color: var(--card-hover); }
     .card p { font-size: 1rem; }
     .meta { margin-top: 14px; display: grid; gap: 4px; font-size: 0.875rem; color: var(--muted); }
     .meta b { color: var(--text); font-weight: 600; }
