@@ -150,6 +150,7 @@
       color: var(--accent); background: var(--accent-dim);
       padding: 4px 12px; border-radius: 6px;
     }
+    .hero-sub { font-size: 1.0625rem; color: var(--body); line-height: 1.55; max-width: 62ch; margin-bottom: 16px; }
     .actions { display: flex; gap: 12px; margin-top: 28px; flex-wrap: wrap; align-items: center; }
     .btn {
       display: inline-block; padding: 10px 18px; border-radius: 6px;
@@ -363,3 +364,4 @@
       .progress, .palette, #palette-open { display: none !important; }
       .js .reveal { opacity: 1 !important; transform: none !important; }
     }
+    #ai-tools .lead { margin-bottom: 24px; max-width: 70ch; }
