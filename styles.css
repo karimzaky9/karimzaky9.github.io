@@ -76,9 +76,10 @@
     .a11y button:hover { color: var(--text); border-color: var(--accent); }
     .a11y button:disabled { opacity: .4; cursor: default; }
     .a11y svg { width: 17px; height: 17px; }
-    .icon-sun { display: none; }
-    :root[data-theme="light"] .icon-sun { display: block; }
-    :root[data-theme="light"] .icon-moon { display: none; }
+    /* The button shows the mode you switch to: sun in dark mode, moon in light mode */
+    .icon-moon { display: none; }
+    :root[data-theme="light"] .icon-moon { display: block; }
+    :root[data-theme="light"] .icon-sun { display: none; }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
