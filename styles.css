@@ -289,3 +289,5 @@
       a { color: inherit; text-decoration: none; }
     }
     .timeline a, .degree a { text-decoration: underline; text-underline-offset: 3px; }
+    .print-only { display: none; }
+    @media print { .print-only { display: block; margin-top: 16px; font-size: 10pt; color: #444; } }
