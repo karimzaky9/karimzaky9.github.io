@@ -292,3 +292,21 @@
     .timeline a, .degree a { text-decoration: underline; text-underline-offset: 3px; }
     .print-only { display: none; }
     @media print { .print-only { display: block; margin-top: 16px; font-size: 10pt; color: #444; } }
+
+    /* Hero: previous employers */
+    .previously { margin-top: 14px; font-size: 0.9375rem; color: var(--body); }
+    .previously span { color: var(--muted); }
+
+    /* Homepage signposts to the other pages */
+    .signposts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .signpost {
+      display: block; background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+      padding: 24px; color: var(--body); text-decoration: none; transition: border-color .15s;
+    }
+    .signpost h3 { display: flex; align-items: center; gap: 8px; color: var(--text); }
+    .signpost h3 svg { width: 18px; height: 18px; color: var(--accent); transition: transform .15s; }
+    .signpost p { font-size: 0.9375rem; margin: 0; }
+    .signpost:hover { border-color: var(--accent); text-decoration: none; }
+    .signpost:hover h3 svg { transform: translateX(3px); }
+    @media (max-width: 680px) { .signposts { grid-template-columns: 1fr; } }
+    @media (prefers-reduced-motion: reduce) { .signpost:hover h3 svg { transform: none; } }
