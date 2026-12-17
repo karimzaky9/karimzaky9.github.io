@@ -70,7 +70,7 @@ const SUBSTACK_URL = "";
 
 
 // Homepage stats: count up from zero the first time they scroll into view.
-// The final number stays in the page for screen readers and when motion is reduced.
+// Screen readers get the final number from a hidden copy; the animated number is hidden from them.
 (function () {
   const nums = document.querySelectorAll(".stats b");
   if (!nums.length || window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
@@ -78,24 +78,25 @@ const SUBSTACK_URL = "";
   nums.forEach(function (b) {
     const m = b.textContent.trim().match(/^(\d+)(.*)$/);
     if (!m) return;
-    const target = parseInt(m[1], 10), suffix = m[2];
-    b.textContent = "";
-    const sr = document.createElement("span"); sr.className = "sr-only"; sr.textContent = target + suffix;
-    const shown = document.createElement("span"); shown.setAttribute("aria-hidden", "true"); shown.textContent = "0" + suffix;
-    b.append(sr, shown);
-    items.push({ shown: shown, target: target, suffix: suffix });
+    const sr = document.createElement("span");
+    sr.className = "sr-only";
+    sr.textContent = b.textContent.trim();
+    b.parentNode.insertBefore(sr, b);
+    b.setAttribute("aria-hidden", "true");
+    b.textContent = "0" + m[2];
+    items.push({ el: b, target: parseInt(m[1], 10), suffix: m[2] });
   });
   const run = function () {
-    const start = performance.now(), dur = 1400;
+    const start = performance.now(), dur = 2600;
     const tick = function (now) {
       const t = Math.min(1, (now - start) / dur), e = 1 - Math.pow(1 - t, 3);
-      items.forEach(function (it) { it.shown.textContent = Math.round(it.target * e) + it.suffix; });
+      items.forEach(function (it) { it.el.textContent = Math.round(it.target * e) + it.suffix; });
       if (t < 1) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   };
   const io = new IntersectionObserver(function (entries) {
     if (entries.some(function (en) { return en.isIntersecting; })) { io.disconnect(); run(); }
-  }, { threshold: 0.4 });
+  }, { threshold: 0.5 });
   io.observe(document.querySelector(".stats"));
 })();
