@@ -17,6 +17,8 @@ const SUBSTACK_URL = "";
     const light = root.dataset.theme === "light";
     themeBtn.setAttribute("aria-label", light ? "Switch to dark mode" : "Switch to light mode");
     themeBtn.setAttribute("title", light ? "Dark mode" : "Light mode");
+    const tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.content = light ? "#ffffff" : "#0e1116";
   }
   if (themeBtn) {
     paintTheme();
