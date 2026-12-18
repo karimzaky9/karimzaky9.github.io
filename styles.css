@@ -154,8 +154,11 @@
     .actions { display: flex; gap: 12px; margin-top: 28px; flex-wrap: wrap; align-items: center; }
     /* Compact hero on desktop so more content shows above the fold */
     @media (min-width: 681px) {
-      .hero { padding-top: 52px; padding-bottom: 48px; grid-template-columns: 150px 1fr; gap: 36px; }
-      .photo { width: 150px; height: 150px; }
+      :root { --max: 1040px; }
+      main p { max-width: 78ch; }
+      .hero-sub { max-width: 70ch; }
+      .hero { padding-top: 52px; padding-bottom: 48px; grid-template-columns: 200px 1fr; gap: 48px; }
+      .photo { width: 200px; height: 200px; }
       .hero h1 { font-size: clamp(2rem, 1.3rem + 1.4vw, 2.3rem); line-height: 1.12; margin-bottom: 12px; }
       .hero-sub { font-size: 1rem; line-height: 1.5; margin-bottom: 12px; }
       .hero .previously { margin-top: 10px; }
