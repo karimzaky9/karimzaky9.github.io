@@ -4,6 +4,11 @@
 // Leave it empty and the Writing page shows a "coming soon" note in place of the subscribe box.
 const SUBSTACK_URL = "";
 
+// Where the site lives, so search can read every page from any page (the 404 page included).
+const SITE_BASE = (function () {
+  try { return new URL(".", document.currentScript.src).href; } catch (e) { return new URL(".", location.href).href; }
+})();
+
 (function () {
   const root = document.documentElement;
   const store = {
@@ -185,7 +190,7 @@ const SUBSTACK_URL = "";
     });
   }
 
-  // Quick menu: Ctrl+K or Cmd+K, or the search button, to jump anywhere.
+  // Quick menu: Ctrl+K or Cmd+K, or the search button, to jump anywhere or search every page by keyword.
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   const keyHint = isMac ? "⌘K" : "Ctrl+K";
   const home = document.getElementById("about") ? "" : "index.html";
@@ -209,7 +214,7 @@ const SUBSTACK_URL = "";
   dlg.setAttribute("aria-label", "Quick menu");
   dlg.innerHTML =
     '<div class="palette-box">' +
-      '<input type="text" class="palette-input" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" aria-label="Search pages, sections and actions" placeholder="Jump to a page, section or action" autocomplete="off" spellcheck="false">' +
+      '<input type="text" class="palette-input" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" aria-label="Search the site, or jump to a page, section or action" placeholder="Search the site or jump to a page" autocomplete="off" spellcheck="false">' +
       '<ul class="palette-list" id="palette-list" role="listbox" aria-label="Results"></ul>' +
       '<p class="palette-foot"><span>↑ ↓ to move</span><span>Enter to open</span><span>Esc to close</span></p>' +
     '</div>';
@@ -217,19 +222,149 @@ const SUBSTACK_URL = "";
   const input = dlg.querySelector(".palette-input");
   const list = dlg.querySelector(".palette-list");
   let shown = [], active = 0;
+
+  // ---- Keyword search across every page ----
+  // Reads Home, Career and Writing (once per visit), splits them into text blocks
+  // and finds the blocks that contain every word typed.
+  const PAGES = [
+    { file: "index.html", name: "Home" },
+    { file: "career.html", name: "Career" },
+    { file: "writing.html", name: "Writing" }
+  ];
+  const BLOCKS = "h1, h2, h3, h4, p, li, dt, dd, blockquote, .stats > div, .focus > div, .meta > div, .timeline li > div, .tag, .role-chip";
+  const GROUPS = ".card, .tool, .post, .timeline > li, .signpost, section, .page-head, .subscribe, .hero";
+  const CACHE_KEY = "siteIndex:v1";
+  const fold = function (t) { return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); };
+  const clean = function (t) { return t.replace(/\s+/g, " ").trim(); };
+  let index = null, loading = null;
+  function pageOf(url) { const f = url.split("#")[0].split("?")[0].split("/").pop(); return f || "index.html"; }
+  const here = pageOf(location.pathname);
+  function blocksIn(main) {
+    if (!main) return [];
+    return Array.prototype.filter.call(main.querySelectorAll(BLOCKS), function (el) {
+      if (el.closest("[hidden], [aria-hidden='true'], .sr-only, script, style, svg")) return false;
+      if (el.querySelector(BLOCKS)) return false; // keep the innermost block only
+      return clean(el.textContent).length > 1;
+    });
+  }
+  function titleOf(el) {
+    const g = el.parentElement && el.parentElement.closest(GROUPS);
+    if (!g) return "";
+    const h = g.querySelector(".role, h2, h3, h1");
+    return h ? clean(h.textContent) : "";
+  }
+  function extract(doc, page) {
+    return blocksIn(doc.querySelector("main")).map(function (el) {
+      const text = clean(el.textContent);
+      const heading = /^H[1-4]$/.test(el.tagName) || el.classList.contains("role");
+      let where = heading ? "" : titleOf(el);
+      if (where === text) where = "";
+      return { page: page.file, pageName: page.name, text: text, f: fold(text), where: where, heading: heading };
+    });
+  }
+  function loadIndex() {
+    if (index) return Promise.resolve(index);
+    if (loading) return loading;
+    try { const c = sessionStorage.getItem(CACHE_KEY); if (c) { index = JSON.parse(c); return Promise.resolve(index); } } catch (e) {}
+    loading = Promise.all(PAGES.map(function (pg) {
+      return fetch(SITE_BASE + pg.file).then(function (r) { if (!r.ok) throw 0; return r.text(); })
+        .then(function (html) { return extract(new DOMParser().parseFromString(html, "text/html"), pg); })
+        .catch(function () { return pg.file === here ? extract(document, pg) : []; });
+    })).then(function (parts) {
+      index = [].concat.apply([], parts);
+      try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(index)); } catch (e) {}
+      return index;
+    });
+    return loading;
+  }
+  function searchSite(q) {
+    if (!index) return [];
+    const fq = fold(q), words = fq.split(" ").filter(Boolean);
+    if (!words.length || fq.length < 2) return [];
+    const hits = [];
+    index.forEach(function (b, i) {
+      if (!words.every(function (w) { return b.f.indexOf(w) > -1; })) return;
+      let score = 0;
+      const at = b.f.indexOf(fq);
+      if (at > -1) score += 20 + (at === 0 || /\W/.test(b.f[at - 1]) ? 10 : 0);
+      if (b.heading) score += 15;
+      if (b.page === here) score += 2;
+      score -= Math.min(b.text.length / 60, 8);
+      hits.push({ b: b, i: i, score: score });
+    });
+    hits.sort(function (a, z) { return z.score - a.score || a.i - z.i; });
+    // One result per block, at most 8, skipping exact repeats (the same line on two pages).
+    const seen = new Set(), out = [];
+    hits.forEach(function (h) { const k = h.b.f; if (out.length < 8 && !seen.has(k)) { seen.add(k); out.push(h.b); } });
+    return out;
+  }
+  function esc(t) { return t.replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  // A short window of the block around the first match, with every typed word marked.
+  function snippet(text, q) {
+    const words = fold(q).split(" ").filter(Boolean).sort(function (a, b) { return b.length - a.length; });
+    const f = fold(text);
+    let first = f.length;
+    words.forEach(function (w) { const at = f.indexOf(w); if (at > -1 && at < first) first = at; });
+    const max = 110;
+    let start = 0, end = text.length;
+    if (text.length > max) {
+      start = Math.max(0, first - 35);
+      if (start > 0) { const sp = text.indexOf(" ", start); if (sp > -1 && sp < first) start = sp + 1; }
+      end = Math.min(text.length, start + max);
+      if (end < text.length) { const sp = text.lastIndexOf(" ", end); if (sp > start + 40) end = sp; }
+    }
+    const part = text.slice(start, end), fp = fold(part);
+    const marks = [];
+    words.forEach(function (w) {
+      let at = fp.indexOf(w);
+      while (at > -1) { marks.push([at, at + w.length]); at = fp.indexOf(w, at + w.length); }
+    });
+    marks.sort(function (a, b) { return a[0] - b[0]; });
+    let html = "", pos = 0;
+    marks.forEach(function (m) {
+      if (m[0] < pos) return;
+      html += esc(part.slice(pos, m[0])) + "<mark>" + esc(part.slice(m[0], m[1])) + "</mark>";
+      pos = m[1];
+    });
+    html += esc(part.slice(pos));
+    return (start > 0 ? "… " : "") + html + (end < text.length ? " …" : "");
+  }
+
   function render() {
-    const q = input.value.trim().toLowerCase();
-    shown = items.filter(function (it) { return !q || it.label.toLowerCase().indexOf(q) > -1 || it.hint.toLowerCase().indexOf(q) > -1; });
+    const raw = input.value.trim();
+    const q = raw.toLowerCase();
+    const nav = items.filter(function (it) { return !q || it.label.toLowerCase().indexOf(q) > -1 || it.hint.toLowerCase().indexOf(q) > -1; });
+    const found = q ? searchSite(raw).map(function (b) { return { block: b, q: raw }; }) : [];
+    shown = nav.concat(found);
     active = Math.min(active, Math.max(shown.length - 1, 0));
-    list.innerHTML = shown.length ? "" : '<li class="palette-empty" role="presentation">No matches</li>';
+    list.innerHTML = "";
+    if (!shown.length) {
+      list.innerHTML = '<li class="palette-empty" role="presentation"></li>';
+      list.firstChild.textContent = q && !index ? "Searching…" : "No matches";
+    }
     shown.forEach(function (it, i) {
+      if (it.block && (i === 0 || !shown[i - 1].block)) {
+        const head = document.createElement("li");
+        head.className = "palette-group";
+        head.setAttribute("role", "presentation");
+        head.textContent = "On the site";
+        list.appendChild(head);
+      }
       const li = document.createElement("li");
       li.id = "pal-" + i;
       li.setAttribute("role", "option");
       li.setAttribute("aria-selected", i === active ? "true" : "false");
-      li.innerHTML = "<span></span><small></small>";
-      li.firstChild.textContent = it.label;
-      li.lastChild.textContent = it.hint;
+      if (it.block) {
+        const b = it.block;
+        li.className = "palette-hit";
+        li.innerHTML = '<small class="palette-where"></small><span class="palette-snip"></span>';
+        li.firstChild.textContent = b.pageName + (b.where ? " · " + b.where : "");
+        li.lastChild.innerHTML = snippet(b.text, it.q);
+      } else {
+        li.innerHTML = "<span></span><small></small>";
+        li.firstChild.textContent = it.label;
+        li.lastChild.textContent = it.hint;
+      }
       li.addEventListener("mousemove", function () { if (active !== i) { active = i; mark(); } });
       li.addEventListener("click", function () { go(it); });
       list.appendChild(li);
@@ -237,12 +372,13 @@ const SUBSTACK_URL = "";
     mark();
   }
   function mark() {
-    Array.prototype.forEach.call(list.children, function (li, i) { li.setAttribute("aria-selected", i === active ? "true" : "false"); });
+    Array.prototype.forEach.call(list.querySelectorAll("[role=option]"), function (li) { li.setAttribute("aria-selected", li.id === "pal-" + active ? "true" : "false"); });
     if (shown.length) { input.setAttribute("aria-activedescendant", "pal-" + active); const el = document.getElementById("pal-" + active); if (el) el.scrollIntoView({ block: "nearest" }); }
     else input.removeAttribute("aria-activedescendant");
   }
   function go(it) {
     close();
+    if (it.block) { findOnPage(it.block, it.q); return; }
     if (it.run) { it.run(); return; }
     if (it.ext) { window.open(it.href, "_blank", "noopener"); return; }
     location.href = it.href;
@@ -252,7 +388,62 @@ const SUBSTACK_URL = "";
     input.value = ""; active = 0; render();
     dlg.showModal();
     input.focus();
+    if (!index) loadIndex().then(function () { if (dlg.open && input.value.trim()) render(); });
   }
+
+  // Jump to a block: same page scrolls there, another page opens and then scrolls.
+  function findOnPage(b, q) {
+    if (b.page !== here) {
+      try { sessionStorage.setItem("siteFind", JSON.stringify({ page: b.page, text: b.text, q: q })); } catch (e) {}
+      location.href = SITE_BASE + b.page;
+      return;
+    }
+    const live = blocksIn(document.querySelector("main"));
+    const fq = fold(q).split(" ").filter(Boolean);
+    const el = live.filter(function (x) { return clean(x.textContent) === b.text; })[0] ||
+      live.filter(function (x) { const t = fold(x.textContent); return fq.every(function (w) { return t.indexOf(w) > -1; }); })[0];
+    if (!el) return;
+    el.classList.add("in");
+    el.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+    flash(el, fq);
+  }
+  // Briefly mark the block and the words in it.
+  let flashTimer;
+  function flash(el, words) {
+    document.querySelectorAll(".found").forEach(function (x) { x.classList.remove("found"); });
+    void el.offsetWidth;
+    el.classList.add("found");
+    if (window.CSS && CSS.highlights && window.Highlight) {
+      const ranges = [];
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = walk.nextNode())) {
+        const t = fold(n.nodeValue);
+        if (t.length !== n.nodeValue.length) continue; // characters that fold to a different length; skip marking
+        words.forEach(function (w) {
+          let at = t.indexOf(w);
+          while (at > -1) { const r = new Range(); r.setStart(n, at); r.setEnd(n, at + w.length); ranges.push(r); at = t.indexOf(w, at + w.length); }
+        });
+      }
+      CSS.highlights.set("site-find", new Highlight(...ranges));
+    }
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(function () {
+      el.classList.remove("found");
+      if (window.CSS && CSS.highlights) CSS.highlights.delete("site-find");
+    }, 4000);
+  }
+  // Arrived from a search on another page.
+  try {
+    const pending = JSON.parse(sessionStorage.getItem("siteFind") || "null");
+    if (pending) {
+      sessionStorage.removeItem("siteFind");
+      if (pending.page === here) {
+        const goThere = function () { setTimeout(function () { findOnPage({ page: here, text: pending.text }, pending.q); }, 60); };
+        if (document.readyState === "complete") goThere(); else addEventListener("load", goThere, { once: true });
+      }
+    }
+  } catch (e) {}
   function close() { if (dlg.open) dlg.close(); }
   input.addEventListener("input", function () { active = 0; render(); });
   input.addEventListener("keydown", function (e) {
